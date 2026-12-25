@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+*.zip
+.git
+.gitignore
+restic.exe
+restic_repo/
+restore_isolated/
+.env
+README.md
