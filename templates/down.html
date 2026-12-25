@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Oups, vos fichiers importants sont chiffrés !</title>
+  <style>
+    :root {
+      --wc-red: #8b0000;
+      --wc-dark-red: #5c0000;
+      --wc-border: #d9a0a0;
+      --wc-yellow: #ffe047;
+      --wc-green: #22c55e;
+      --wc-panel: #f5f5f5;
+      --wc-text: #1a1a1a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--wc-red);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .wc-window {
+      width: 100%;
+      max-width: 920px;
+      background: var(--wc-red);
+      border: 2px solid #ffffff;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .wc-titlebar {
+      background: #e6e6e6;
+      color: #111;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-bottom: 1px solid #999;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wc-body {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 16px;
+      padding: 18px;
+    }
+    @media (max-width: 780px) {
+      .wc-body { grid-template-columns: 1fr; }
+    }
+
+    /* Left Column */
+    .wc-left {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .wc-lock-box {
+      background: #6b0000;
+      border: 1px solid #c97a7a;
+      padding: 16px;
+      text-align: center;
+    }
+    .wc-lock-icon {
+      font-size: 56px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .wc-timer-card {
+      background: #4e0000;
+      border: 1px solid #e0a3a3;
+      padding: 12px;
+      text-align: center;
+    }
+    .wc-timer-title {
+      color: var(--wc-yellow);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .wc-timer-sub {
+      font-size: 11px;
+      color: #f3d2d2;
+      margin-bottom: 8px;
+    }
+    .wc-clock {
+      font-family: "Courier New", Consolas, monospace;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #fff;
+      background: #220000;
+      border: 1px solid #a04040;
+      padding: 6px 10px;
+      display: inline-block;
+      min-width: 150px;
+    }
+    .wc-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .wc-link-note {
+      color: #ffd7d7;
+      text-decoration: underline;
+    }
+
+    /* Right Column */
+    .wc-right {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .wc-header {
+      font-size: 24px;
+      font-weight: 700;
+      text-align: center;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+    .wc-note {
+      background: var(--wc-panel);
+      color: var(--wc-text);
+      border: 2px solid #999;
+      padding: 16px 18px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      max-height: 310px;
+      overflow-y: auto;
+    }
+    .wc-note h2 {
+      font-size: 15px;
+      color: #8b0000;
+      margin: 10px 0 4px;
+    }
+    .wc-note h2:first-child { margin-top: 0; }
+    .wc-note p { margin-bottom: 8px; }
+    .wc-note ul { margin: 4px 0 8px 20px; }
+    .wc-note li { margin-bottom: 4px; }
+    .wc-err {
+      background: #1a0000;
+      color: #ff8a8a;
+      font-family: "Courier New", monospace;
+      font-size: 11px;
+      padding: 8px 10px;
+      border: 1px solid #b34040;
+      word-break: break-word;
+    }
+
+    .flash {
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid;
+    }
+    .flash.success { background: #0f3b1e; border-color: #22c55e; color: #b6ffd1; }
+    .flash.error { background: #3b0000; border-color: #ff6b6b; color: #ffd1d1; }
+
+    .wc-actions-box {
+      background: #6b0000;
+      border: 1px solid #d9a0a0;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wc-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input[type=text] {
+      flex: 1;
+      min-width: 180px;
+      padding: 9px 10px;
+      border: 1px solid #777;
+      background: #fff;
+      color: #111;
+      font-family: "Courier New", monospace;
+      font-size: 13px;
+    }
+    .wc-btn {
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 2px outset #ddd;
+      background: #e5e5e5;
+      color: #111;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .wc-btn:hover { background: #f2f2f2; }
+    .wc-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .wc-btn-pay {
+      background: #ffd74a;
+      border-color: #ffe88a;
+      color: #261b00;
+    }
+    .wc-btn-recovery {
+      background: #0f172a;
+      border-color: #38bdf8;
+      color: #fff;
+      width: 100%;
+    }
+    .wc-btn-recovery:hover { background: #1e293b; }
+
+    .pay-result {
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid;
+    }
+    .pay-result.fail { background: #3b0000; border-color: #ff6b6b; color: #ffd1d1; }
+    .pay-result.success { background: #0f3b1e; border-color: #22c55e; color: #b6ffd1; }
+    .pay-key {
+      margin-top: 6px;
+      font-family: "Courier New", monospace;
+      font-size: 11px;
+      background: #000;
+      color: #4ade80;
+      padding: 6px 8px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="wc-window">
+    <div class="wc-titlebar">
+      <span>E-Campus — Décryptage</span>
+      
+    </div>
+
+    <div class="wc-body">
+      <!-- Left WannaCry Panel -->
+      <div class="wc-left">
+        <div class="wc-lock-box">
+          <div class="wc-lock-icon">🔒</div>
+          <div style="font-weight:700;font-size:13px;">ACCÈS BLOQUÉ</div>
+          <div style="font-size:11px;color:#f3d2d2;margin-top:4px;">Base de données chiffrée (AES)</div>
+        </div>
+
+        <div class="wc-timer-card">
+          <div class="wc-timer-title">Vos fichiers seront perdus le</div>
+          <div class="wc-timer-sub">Temps restant avant suppression</div>
+          <div class="wc-clock" id="t">--:--</div>
+        </div>
+
+        <div class="wc-timer-card" style="background:#3a0000;">
+          <div class="wc-timer-title" style="color:#ff9e9e;">Avertissement</div>
+          <div style="font-size:11.5px;line-height:1.45;color:#f7dede;text-align:left;">
+            Une fois le compte à rebours arrivé à <b>00:00</b>, les données chiffrées sont supprimées définitivement et aucune clé ne pourra plus les récupérer.
+          </div>
+        </div>
+      </div>
+
+      <!-- Right WannaCry Note & Controls -->
+      <div class="wc-right">
+        <div class="wc-header">Oups, vos données ont été chiffrées !</div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, msg in messages %}
+          <div class="flash {{ 'success' if category == 'success' else 'error' }}">{{ msg }}</div>
+          {% endfor %}
+        {% endwith %}
+
+        <div class="wc-note">
+                    <h2>VOS FICHIERS ONT ÉTÉ CHIFFRÉS !</h2>
+          <p>
+            Tous les fichiers de la base de données de votre université (étudiants, cours, notes et résultats)
+            ont été verrouillés avec un chiffrement de grade militaire (AES-256).
+            Aucun logiciel tiers ne peut restaurer vos données sans notre clé privée unique.
+          </p>
+          <h2>Comment récupérer vos fichiers ?</h2>
+          <p>
+            La seule façon de récupérer vos données est d'obtenir la clé de déchiffrement.
+            Une fois le paiement effectué et confirmé, votre clé personnelle sera débloquée automatiquement
+            et vous pourrez déchiffrer l'ensemble du système en quelques secondes.
+          </p>
+
+          <h2>Que se passe-t-il à la fin du chronomètre ?</h2>
+          <p>
+            Lorsque le compte à rebours atteint <b>00:00</b>, votre clé privée est <b>définitivement détruite</b>
+            et toutes vos données chiffrées sont effacées de manière irréversible.
+            Passé ce délai, personne ne pourra plus vous aider.
+          </p>
+        </div>
+
+        <div class="wc-err">{{ db_error }}</div>
+
+        {% if destroyed %}
+        <div class="flash error" style="font-size:13px;">
+          💥 Délai expiré — les données chiffrées ont été détruites. Aucune clé ni aucun paiement ne peut plus les récupérer.
+        </div>
+        {% else %}
+        <div class="wc-actions-box">
+          <form method="POST" action="/ransom/decrypt" class="wc-row">
+            <input type="text" name="key" placeholder="Collez la clé de déchiffrement ici..." autocomplete="off">
+            <button type="submit" class="wc-btn">🔑 Déchiffrer</button>
+          </form>
+
+          <form method="POST" action="/ransom/pay">
+            <button type="submit" class="wc-btn wc-btn-pay" style="width:100%;" {{ 'disabled' if ransom and ransom.success }}>
+              💰 Envoyer le paiement<span style="color: green;">1000$</span> 
+            </button>
+          </form>
+
+          {% if ransom and ransom.last_message %}
+          <div class="pay-result {{ 'success' if ransom.success else 'fail' }}">
+            {{ ransom.last_message }}
+            {% if ransom.revealed_key %}<div class="pay-key">{{ ransom.revealed_key }}</div>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        
+      </div>
+    </div>
+  </div>
+
+  <script>
+    {% if not destroyed %}
+    (function () {
+      let s = {{ remaining }};
+      const el = document.getElementById('t');
+      const fmt = n => String(Math.floor(n/60)).padStart(2,'0') + ':' + String(n%60).padStart(2,'0');
+      el.textContent = fmt(s);
+      const iv = setInterval(() => {
+        if (s > 0) { s--; el.textContent = fmt(s); }
+        else { clearInterval(iv); fetch('/ransom/timeout', { method: 'POST' }).finally(() => location.reload()); }
+      }, 1000);
+    })();
+    {% else %}
+    document.getElementById('t').textContent = '00:00';
+    {% endif %}
+
+    {% if demo_key %}
+    console.log("%c[INFO] Clé de chiffrement : {{ demo_key }}", "color:#35e07a;font-weight:bold;font-family:monospace;");
+    {% endif %}
+  </script>
+</body>
+</html>

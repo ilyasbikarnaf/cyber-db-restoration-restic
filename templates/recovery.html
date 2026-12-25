@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+{% set section = 'recovery' %}
+{% block title %}Console de récupération d'incident • Allsafe
+{% endblock %}
+{% block nav_right %}
+<form method="POST" action="/recovery/reset" class="inline"
+  data-confirm="Réinitialiser le laboratoire ? Cela supprime toutes les sauvegardes et restaure une base de données neuve."
+  data-loading="Réinitialisation…">
+  <button class="btn btn-chip" type="submit" title="Réinitialiser le laboratoire">🔄 Réinitialiser</button>
+</form>
+
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Console de récupération d'incident</h1>
+  <p class="page-subtitle">Sauvegarder, simuler une attaque, tester chaque modalité, restaurer en environnement isolé,
+    mesurer RTO / RPO.</p>
+</div>
+
+{% if not restic_ok %}
+<div class="flash f-error">⚠️ <span><b>restic est introuvable.</b> Installez-le (<a href="https://restic.net"
+      style="color:inherit;text-decoration:underline">restic.net</a>), vérifiez que <code>restic</code> fonctionne dans
+    un terminal, puis redémarrez l'application.</span></div>
+{% endif %}
+
+<!-- ===== Bannière d'état ===== -->
+<section class="status-banner hero {{ db_state }}">
+  <div class="status-banner-left">
+    <div class="status-check-circle">
+      {% if db_state == 'online' %}
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+        stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+      {% elif db_state == 'encrypted' %}
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </svg>
+      {% else %}
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+      {% endif %}
+    </div>
+    <div>
+      <div class="status-title-row">
+        <span class="status-title">Base de données scolaire</span>
+        {% if db_state == 'online' %}
+        <span class="status-pill online">EN LIGNE</span>
+        {% elif db_state == 'encrypted' %}
+        <span class="status-pill danger">CHIFFRÉE</span>
+        {% elif db_state == 'destroyed' %}
+        <span class="status-pill danger">DÉTRUITE</span>
+        {% else %}
+        <span class="status-pill warn">HORS LIGNE</span>
+        {% endif %}
+      </div>
+      <p class="status-desc">
+        {% if db_state == 'online' %}Le service scolaire fonctionne normalement et reste accessible.
+        {% elif db_state == 'encrypted' %}L'attaquant supprimera définitivement les données chiffrées dans <span
+          class="countdown" data-countdown="{{ attack_remaining }}">--:--</span>
+        {% else %}Restaurez un instantané sain, puis remettez le site web en ligne.{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="status-stats">
+    <div class="status-stat-item">
+      <div class="status-stat-value">{{ snapshots|length }}</div>
+      <div class="status-stat-label">Instantanés</div>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-stat-item">
+      <div class="status-stat-label">Dernière sauvegarde :</div>
+      <div class="status-stat-meta">
+        {% if snapshots %}📅 {{ snapshots[0].time }}{% elif state.last_backup_tx_id is not none %}#{{
+        state.last_backup_tx_id }}{% else %}Aucune{% endif %}
+      </div>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-stat-item">
+      <div class="status-stat-label">⏱ Objectif RTO / RPO</div>
+      <div class="status-stat-value">{{ '%g'|format(state.target_rto_s) }}s / ≤{{ state.target_rpo_tx }}</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4-Step Action Cards Grid ===== -->
+<section class="steps-grid">
+  <!-- Step 1: Blue -->
+  <div class="step-card step-blue">
+    <div class="step-card-header">
+      <div class="step-heading">
+        <span class="step-num num-blue">1</span>
+        <h3>Définir les objectifs RTO / RPO</h3>
+      </div>
+      <div class="step-icon blue-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 3" />
+        </svg>
+      </div>
+    </div>
+    <form method="POST" action="/recovery/targets" class="step-form">
+      <div class="form-row-2" style="align-items: end;">
+        <div class="form-group">
+          <label for="target_rto_s">RTO (délai cible s)</label>
+          <input id="target_rto_s" type="number" name="target_rto_s" step="any" min="0.1" max="86400"
+            value="{{ '%g'|format(state.target_rto_s) }}" required>
+        </div>
+        <div class="form-group">
+          <label for="target_rpo_tx">RPO (perte max tx)</label>
+          <input id="target_rpo_tx" type="number" name="target_rpo_tx" step="1" min="0"
+            value="{{ state.target_rpo_tx }}" required>
+        </div>
+      </div>
+      <div class="presets">
+        <button type="button" class="btn-chip" data-preset="5,0" title="RTO 5s · RPO 0 tx">Strict</button>
+        <button type="button" class="btn-chip" data-preset="30,5" title="RTO 30s · RPO 5 tx">Équilibré</button>
+        <button type="button" class="btn-chip" data-preset="120,20" title="RTO 120s · RPO 20 tx">Souple</button>
+      </div>
+      <button class="btn btn-blue" type="submit">▶ Enregistrer les objectifs</button>
+    </form>
+  </div>
+
+  <!-- Step 2: Green -->
+  <div class="step-card step-green">
+    <div class="step-card-header">
+      <div class="step-heading">
+        <span class="step-num num-green">2</span>
+        <h3>Prendre un instantané</h3>
+      </div>
+      <div class="step-icon green-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+          <ellipse cx="12" cy="5" rx="8" ry="3" />
+          <path d="M4 9v4c0 1.66 3.58 3 8 3s8-1.34 8-3V9c-1.8 1.25-4.73 2-8 2s-6.2-.75-8-2z" />
+          <path d="M4 15v4c0 1.66 3.58 3 8 3s8-1.34 8-3v-4c-1.8 1.25-4.73 2-8 2s-6.2-.75-8-2z" />
+        </svg>
+      </div>
+    </div>
+    <p class="step-text">Créer un point de restauration sécurisé (journal WAL validé dans un dépôt isolé).</p>
+    <form method="POST" action="/recovery/backup" class="step-footer-form" data-loading="Création de l'instantané…">
+      
+      <button class="btn btn-green" type="submit" {{ 'disabled' if db_state !='online' or not restic_ok }}>◉ Prendre un
+        instantané</button>
+    </form>
+  </div>
+
+  <!-- Step 3: Red -->
+  <div class="step-card step-red">
+    <div class="step-card-header">
+      <div class="step-heading">
+        <span class="step-num num-red">3</span>
+        <h3>Simuler un rançongiciel</h3>
+      </div>
+      <div class="step-icon red-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+        </svg>
+      </div>
+    </div>
+    <p class="step-text">Tester la réaction du système en chiffrant la base de données scolaire (Fernet AES).</p>
+    <form method="POST" action="/recovery/attack" class="step-footer-form"
+      data-confirm="Chiffrer la base de données scolaire maintenant ?">
+      <button class="btn btn-red" type="submit" {{ 'disabled' if db_state !='online' }}>▶ Démarrer la
+        simulation</button>
+    </form>
+  </div>
+
+  <!-- Step 4: Slate / Blue -->
+  <div class="step-card step-slate">
+    <div class="step-card-header">
+      <div class="step-heading">
+        <span class="step-num num-slate">4</span>
+        <h3>Restauration isolée</h3>
+      </div>
+      <div class="step-icon slate-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M9 12a3 3 0 1 0 3-3" />
+        </svg>
+      </div>
+    </div>
+    <form method="POST" action="/recovery/restore" class="step-form" data-loading="Restauration et vérification…">
+      <div class="form-group">
+        <label for="snapshot_selection">Restaurer dans un environnement isolé</label>
+        <select id="snapshot_selection" name="snapshot_selection">
+          {% for s in snapshots %}
+          <option value="{{ s.selection }}">{{ s.label }}</option>
+          {% else %}
+          <option value="">Aucun instantané disponible</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-blue" type="submit" {{ 'disabled' if not snapshots or not restic_ok }}>↻ Restaurer et
+        vérifier</button>
+    </form>
+  </div>
+</section>
+
+<!-- ===== RTO / RPO Metrics Panel ===== -->
+<section class="metrics-panel" id="objectives">
+  <div class="metrics-title">
+    <span class="metrics-bar-icon">📊</span>
+    <h3>RTO / RPO</h3>
+  </div>
+  <div class="metrics-grid">
+    {% for t in obj.tiles %}
+    <div class="metric-item {{ t.cls }}">
+      <span class="metric-label">{{ t.k }}</span>
+      <span class="metric-value">{{ t.v }}</span>
+      <span class="metric-sub">{{ t.sub }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if obj.meter %}
+  <div class="meter-wrap">
+    <div class="hint" style="margin-bottom:4px">Temps de restauration : {{ obj.meter.pct }} % du budget RTO</div>
+    <div class="meter"><span class="{{ 'ok' if obj.meter.ok else 'bad' }}" style="width:{{ obj.meter.pct }}%"></span>
+    </div>
+  </div>
+  {% endif %}
+  {% if obj.notes %}
+  <div class="metrics-footer">
+    {% for n in obj.notes %}
+    {% if n is mapping %}
+    <span class="goal-note" style="color: {{ '#34d399' if n.cls == 'ok' else '#f87171' }}; font-weight:600;">
+      {{ '✅ ' if n.cls == 'ok' else '⚠️ ' }}{{ n.text }}
+    </span>
+    {% else %}
+    <span class="goal-note">{{ n }}</span>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<!-- ===== Integrity Alert Banner (only shown if a snapshot fails) ===== -->
+{% if state.alert %}
+{% set a = state.alert %}
+<section class="alert">
+  <h3>⚠️ Problème d'intégrité de sauvegarde détecté</h3>
+  <p style="margin:0 0 6px">{{ a.issue }}</p>
+  <div class="err">{{ a.error_detail }}</div>
+  <div class="fix"><b>Solution proposée :</b> {{ a.solution }}</div>
+  <div class="row">
+    <form method="POST" action="/recovery/dismiss_alert"><button class="btn btn-chip" type="submit">Ignorer</button>
+    </form>
+    {% if a.fallback_selection %}
+    <form method="POST" action="/recovery/use_clean_fallback" data-loading="Restauration de l'instantané sain…"><button
+        class="btn btn-green btn-sm" type="submit">✅ Restaurer l'instantané sain</button></form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<!-- ===== Snapshots Table (Full Width) ===== -->
+<section class="table-card" id="snapshots">
+  <div class="table-card-header">
+    <h3>≡ Tous les instantanés ({{ snapshots|length }})</h3>
+    <form method="POST" action="/recovery/test_all" data-loading="Test de tous les instantanés…">
+      <button class="btn btn-blue btn-sm" type="submit" {{ 'disabled' if not snapshots or not restic_ok }}>🧪 Tester
+        tous</button>
+    </form>
+  </div>
+  {% if snapshots %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>ID Instantané</th>
+          <th>Date</th>
+          <th>État</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in snapshots %}
+        {% set h = s.health %}
+        <tr>
+          <td><b>{{ s.number }}</b></td>
+          <td class="mono">{{ s.short_id }}</td>
+          <td>{{ s.time }}</td>
+          <td>
+            {% if not h %}<span class="badge badge-idle">Non testé</span>
+            {% elif h.check_status == 'HEALTHY' %}<span class="badge badge-green">Sain</span>
+            {% else %}<span class="badge badge-red">Corrompu</span>{% endif %}
+          </td>
+          <td class="actions-cell">
+            <form method="POST" action="/recovery/inspect" class="inline" data-loading="Test de {{ s.short_id }}…">
+              <input type="hidden" name="snapshot_selection" value="{{ s.selection }}">
+              <button class="btn-chip" type="submit" {{ 'disabled' if not restic_ok }}>🧪 Tester</button>
+            </form>
+            <form method="POST" action="/recovery/restore" class="inline"
+              data-loading="Restauration de {{ s.short_id }}…">
+              <input type="hidden" name="snapshot_selection" value="{{ s.selection }}">
+              <button class="btn-chip" type="submit" {{ 'disabled' if not restic_ok }}>↻ Restaurer</button>
+            </form>
+                        {% if h and h.check_status == 'HEALTHY' %}
+            <form method="POST" action="/recovery/copy" class="inline"
+              data-loading="Copie de {{ s.short_id }}…">
+              <input type="hidden" name="snapshot_selection" value="{{ s.selection }}">
+              <input type="hidden" name="snap_name" value="{{ s.short_id }}">
+              <button class="btn-chip" type="submit" {{ 'disabled' if not restic_ok }}>📋 Copier</button>
+            </form>
+            {% endif %}
+            <form method="POST" action="/recovery/delete" class="inline"
+              data-confirm="Supprimer définitivement {{ 'la copie' if s.is_copy else 'l\'instantané' }} {{ s.short_id }} ?"
+              data-loading="Suppression de {{ s.short_id }}…">
+              <input type="hidden" name="snapshot_selection" value="{{ s.selection }}">
+              <input type="hidden" name="copy_name" value="{{ s.copy_name if s.is_copy else '' }}">
+              <button class="btn-chip btn-chip-danger" type="submit" {{ 'disabled' if (not restic_ok and not s.is_copy) }}>🗑️
+                Supprimer</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">Aucun instantané pour le moment. Utilisez <b>Prendre un instantané</b> ci-dessus.</div>
+  {% endif %}
+</section>
+
+<!-- ===== Inspector / Results / Edge Case (shown cleanly when active) ===== -->
+{% if state.restore_result %}
+{% set r = state.restore_result %}
+<section class="table-card" id="results">
+  <div class="table-card-header">
+    <div>
+      <h3>📊 Résultats de récupération mesurés — {{ r.label }}</h3>
+    </div>
+    <form method="POST" action="/recovery/promote" data-loading="Remise en ligne du portail…">
+      <button class="btn btn-green btn-sm" type="submit" {{ 'disabled' if r.integrity !='ok' }}>✅ Remettre le site
+        scolaire en ligne</button>
+    </form>
+  </div>
+  <div class="metrics-grid">
+    <div class="metric-item {{ 'ok' if r.rto_met else 'bad' }}"><span class="metric-label">RTO réel (objectif {{
+        '%g'|format(state.target_rto_s) }}s)</span><span class="metric-value">{{ r.total_rto_s }}s</span></div>
+    <div class="metric-item {{ 'ok' if r.rpo_met else 'bad' }}"><span class="metric-label">Perte de données (objectif
+        ≤{{ state.target_rpo_tx }})</span><span class="metric-value">{{ r.lost_tx }} tx</span></div>
+    <div class="metric-item {{ 'ok' if r.integrity == 'ok' else 'bad' }}"><span class="metric-label">PRAGMA
+        integrity_check</span><span class="metric-value">{{ r.integrity }}</span></div>
+    <div class="metric-item"><span class="metric-label">Lignes</span><span class="metric-value">{{ r.total_grades
+        }}</span></div>
+  </div>
+</section>
+{% endif %}
+
+{% if state.backup_inspection %}
+{% set bi = state.backup_inspection %}
+<section class="table-card" id="inspector">
+  <div class="table-card-header">
+    <h3>🔎 Dernier test — instantané {{ bi.snapshot_id }}</h3>
+    <span class="hint">{% if bi.number %}Sauvegarde #{{ bi.number }} · {% endif %}{{ bi.snap_time }} · testé à {{
+      bi.tested_at }}</span>
+  </div>
+  <div class="metrics-grid">
+    <div class="metric-item {{ 'bad' if bi.is_corrupted else 'ok' }}"><span class="metric-label">Intégrité</span><span
+        class="metric-value">{{ 'CORROMPU' if bi.is_corrupted else 'SAIN' }}</span></div>
+    <div class="metric-item"><span class="metric-label">Éléments vérifiés</span><span class="metric-value">{{
+        bi.file_count }}</span></div>
+    <div class="metric-item"><span class="metric-label">Restauration vérifiée</span><span class="metric-value">{{
+        bi.check_duration_s }}s</span></div>
+    <div class="metric-item"><span class="metric-label">Durée totale</span><span class="metric-value">{{
+        bi.total_duration_s }}s</span></div>
+  </div>
+  {% if bi.is_corrupted and bi.error_detail %}
+  <div class="flash f-error" style="margin-top:12px"><b>⚠️ Cette sauvegarde est corrompue :</b>&nbsp;<span
+      class="mono">{{ bi.error_detail }}</span></div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="table-card" id="edge">
+  <div class="table-card-header">
+    <h3>🧪 Cas limite — Instantané introuvable</h3>
+    <form method="POST" action="/recovery/edge_missing" data-loading="Tentative de restauration de « deadbeef »…">
+      <button class="btn-chip" type="submit" {{ 'disabled' if not snapshots or not restic_ok }}>Restaurer « deadbeef
+        »</button>
+    </form>
+  </div>
+  {% if state.edge_cases.missing_snap %}
+  <p class="hint" style="color:#34d399;font-weight:600">{{ state.edge_cases.missing_snap }}</p>
+  {% else %}
+  <p class="hint">Teste la réaction de Restic lorsqu'un identifiant d'instantané inexistant est demandé.</p>
+  {% endif %}
+</section>
+
+<!-- ===== Incident Log Table (Bottom, Full Width) ===== -->
+<section class="table-card" id="journal">
+  <div class="table-card-header">
+    <h3>📋 Journal chronométré des incidents</h3>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span class="hint">Plus récent en haut</span>
+      <a href="/recovery/export" class="btn btn-blue btn-sm">📥 Exporter le rapport (.md)</a>
+    </div>
+  </div>
+  {% if state.timed_logs %}
+  <div class="table-wrap log-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Heure</th>
+          <th>Étape</th>
+          <th>Statut</th>
+          <th>Durée</th>
+          <th>Détails</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in state.timed_logs|reverse %}
+        <tr>
+          <td class="mono">{{ l.time }}</td>
+          <td><b>{{ l.step }}</b></td>
+          <td><span class="st st-{{ l.status.split(' ')[0] }}">{{ l.status }}</span></td>
+          <td class="mono">{{ l.duration_s }}s</td>
+          <td class="hint">{{ l.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">Aucune entrée dans le journal.</div>
+  {% endif %}
+</section>
+{% endblock %}

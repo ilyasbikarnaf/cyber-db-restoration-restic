@@ -1,0 +1,202 @@
+{
+  "scenario": "Portail universitaire de notes pendant les examens (SQLite WAL + Restic).",
+  "target_rto_s": 30.0,
+  "target_rpo_tx": 5,
+  "retention_keep": 0,
+  "last_backup_tx_id": 40,
+  "last_backup_snap": "61eecd97",
+  "pre_attack_tx_id": 40,
+  "restore_result": {
+    "snapshot_id": "61eecd97",
+    "label": "Sauvegarde #1 — 61eecd97 (2026-12-25 08:51:42)",
+    "total_rto_s": 0.715,
+    "integrity": "ok",
+    "fk_errors": 0,
+    "restored_max_tx": 40,
+    "total_grades": 40,
+    "lost_tx": 0,
+    "rto_met": true,
+    "rpo_met": true
+  },
+  "backup_inspection": {
+    "selection": "main::61eecd97",
+    "snapshot_id": "61eecd97",
+    "resolved_id": "61eecd97",
+    "snap_time": "2026-12-25 08:51:42",
+    "number": 1,
+    "is_corrupted": false,
+    "check_status": "HEALTHY",
+    "check_duration_s": 0.71,
+    "total_duration_s": 2.126,
+    "tested_at": "09:32:28",
+    "error_detail": null,
+    "file_count": 1,
+    "db_preview": {
+      "integrity": "ok",
+      "fk_errors": 0,
+      "users_cnt": 1,
+      "students_cnt": 12,
+      "grades_cnt": 40,
+      "max_grade_id": 40
+    }
+  },
+  "snapshot_health": {
+    "main::61eecd97": {
+      "selection": "main::61eecd97",
+      "snapshot_id": "61eecd97",
+      "resolved_id": "61eecd97",
+      "snap_time": "2026-12-25 08:51:42",
+      "number": 1,
+      "is_corrupted": false,
+      "check_status": "HEALTHY",
+      "check_duration_s": 0.71,
+      "total_duration_s": 2.126,
+      "tested_at": "09:32:28",
+      "error_detail": null,
+      "file_count": 1,
+      "db_preview": {
+        "integrity": "ok",
+        "fk_errors": 0,
+        "users_cnt": 1,
+        "students_cnt": 12,
+        "grades_cnt": 40,
+        "max_grade_id": 40
+      }
+    }
+  },
+  "secondary_corrupt_packs": [],
+  "edge_cases": {
+    "missing_snap": null,
+    "corrupted_pack": null
+  },
+  "alert": null,
+  "plan_popup": {
+    "selection": "main::61eecd97",
+    "snap_name": "61eecd97 - copy 1",
+    "time": "2026-12-25 08:52:01",
+    "grades_cnt": 40,
+    "file_count": 1,
+    "healthy_count": 2
+  },
+  "plan_copies": [
+    {
+      "name": "61eecd97 - copy 1",
+      "source_snap": "61eecd97",
+      "source_selection": "main::61eecd97",
+      "created_at": "2026-12-25 08:52:01"
+    }
+  ],
+  "timed_logs": [
+    {
+      "time": "08:50:15",
+      "step": "3. Attaque Rançongiciel",
+      "duration_s": 0.008,
+      "status": "ATTACK",
+      "details": "1 élément(s) chiffré(s) avec Fernet AES"
+    },
+    {
+      "time": "08:50:22",
+      "step": "Tentative de paiement",
+      "duration_s": 0.0,
+      "status": "SCAMMED",
+      "details": "Tentative de paiement #1 : transaction envoyée, mais l'attaquant n'a jamais répondu. Aucune clé reçue — c'est le scénario le plus fréquent lors d'une vraie attaque."
+    },
+    {
+      "time": "08:50:23",
+      "step": "Tentative de paiement",
+      "duration_s": 0.0,
+      "status": "KEY RECEIVED",
+      "details": "Tentative de paiement #2 : l'attaquant a exceptionnellement envoyé la clé (20 % de chances)."
+    },
+    {
+      "time": "08:51:31",
+      "step": "Déchiffrement manuel",
+      "duration_s": 0.0,
+      "status": "DECRYPTED",
+      "details": "Clé valide fournie — données restaurées directement (sans sauvegarde)."
+    },
+    {
+      "time": "08:51:42",
+      "step": "2. Initialisation Restic",
+      "duration_s": 2.577,
+      "status": "OK",
+      "details": "Dépôt de sauvegarde isolé initialisé"
+    },
+    {
+      "time": "08:51:44",
+      "step": "2. Sauvegarde Restic",
+      "duration_s": 0.739,
+      "status": "OK",
+      "details": "Instantané=61eecd97, dernière_tx=40"
+    },
+    {
+      "time": "08:51:50",
+      "step": "Test d'instantané",
+      "duration_s": 2.139,
+      "status": "OK",
+      "details": "Instantané=61eecd97 est SAIN (1 éléments)"
+    },
+    {
+      "time": "08:52:01",
+      "step": "Copie d'instantané",
+      "duration_s": 0.0,
+      "status": "OK",
+      "details": "Copie créée : 61eecd97 - copy 1"
+    },
+    {
+      "time": "08:52:16",
+      "step": "Test d'instantané",
+      "duration_s": 2.163,
+      "status": "OK",
+      "details": "Instantané=61eecd97 est SAIN (1 éléments)"
+    },
+    {
+      "time": "09:32:17",
+      "step": "3. Attaque Rançongiciel",
+      "duration_s": 0.002,
+      "status": "ATTACK",
+      "details": "1 élément(s) chiffré(s) avec Fernet AES"
+    },
+    {
+      "time": "09:32:26",
+      "step": "Test d'instantané",
+      "duration_s": 2.119,
+      "status": "OK",
+      "details": "Instantané=61eecd97 est SAIN (1 éléments)"
+    },
+    {
+      "time": "09:32:28",
+      "step": "Test d'instantané",
+      "duration_s": 2.126,
+      "status": "OK",
+      "details": "Instantané=61eecd97 est SAIN (1 éléments)"
+    },
+    {
+      "time": "09:32:34",
+      "step": "4. Restauration isolée + vérification d'intégrité",
+      "duration_s": 0.715,
+      "status": "OK",
+      "details": "Instantané=61eecd97, PRAGMA=ok, FK=0, Perdues=0 tx"
+    },
+    {
+      "time": "09:32:42",
+      "step": "4b. Service restauré",
+      "duration_s": 0.01,
+      "status": "OK",
+      "details": "Base de données vérifiée mise en production — portail scolaire en ligne"
+    }
+  ],
+  "demo_encryption_key": null,
+  "ransom_payment": {
+    "attempts": 0,
+    "success": false,
+    "revealed_key": null,
+    "last_message": null
+  },
+  "data_destroyed": false,
+  "attack_started_at": null,
+  "incident": {
+    "downtime_s": 24.3,
+    "lost_tx": 0
+  }
+}
